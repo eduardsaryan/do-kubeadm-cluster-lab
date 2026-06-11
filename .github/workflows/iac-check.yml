@@ -1,0 +1,84 @@
+name: IaC Check
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  opentofu:
+    name: OpenTofu fmt and validate
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: infra
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup OpenTofu
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: 1.10.0
+          tofu_wrapper: false
+
+      - name: OpenTofu fmt
+        run: tofu fmt -check -recursive
+
+      - name: OpenTofu init
+        run: tofu init -backend=false
+
+      - name: OpenTofu validate
+        run: tofu validate
+
+  terraform:
+    name: Terraform compatibility
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: infra
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+          terraform_wrapper: false
+
+      - name: Terraform fmt
+        run: terraform fmt -check -recursive
+
+      - name: Terraform init
+        run: terraform init -backend=false
+
+      - name: Terraform validate
+        run: terraform validate
+
+  ansible:
+    name: Ansible syntax
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Ansible
+        run: |
+          python3 -m pip install --user ansible
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Syntax check node prereqs
+        run: ansible-playbook -i ansible/inventory/example.ini --syntax-check ansible/01-node-prereqs.yml
+
+      - name: Syntax check control plane
+        run: ansible-playbook -i ansible/inventory/example.ini --syntax-check ansible/02-bootstrap-control-plane.yml
+
+      - name: Syntax check workers
+        run: ansible-playbook -i ansible/inventory/example.ini --syntax-check ansible/03-join-workers.yml

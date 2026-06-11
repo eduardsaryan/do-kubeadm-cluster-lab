@@ -1,0 +1,61 @@
+- name: Bootstrap the kubeadm control plane
+  hosts: control_plane
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Check if control plane already exists
+      ansible.builtin.stat:
+        path: /etc/kubernetes/admin.conf
+      register: admin_conf
+
+    - name: Run kubeadm init
+      ansible.builtin.command:
+        cmd: >
+          kubeadm init
+          --apiserver-advertise-address={{ private_ip }}
+          --control-plane-endpoint={{ control_plane_endpoint }}:6443
+          --pod-network-cidr={{ pod_cidr }}
+          --service-cidr={{ service_cidr }}
+          --node-name={{ inventory_hostname }}
+      when: not admin_conf.stat.exists
+
+    - name: Create kubeconfig directory on the control-plane node
+      ansible.builtin.file:
+        path: /root/.kube
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Copy admin kubeconfig on the control-plane node
+      ansible.builtin.copy:
+        src: /etc/kubernetes/admin.conf
+        dest: /root/.kube/config
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Create local kubeconfig directory
+      ansible.builtin.file:
+        path: "{{ playbook_dir }}/../kubeconfig"
+        state: directory
+        mode: "0700"
+      delegate_to: localhost
+      become: false
+
+    - name: Fetch admin kubeconfig
+      ansible.builtin.fetch:
+        src: /etc/kubernetes/admin.conf
+        dest: "{{ playbook_dir }}/../kubeconfig/admin.conf"
+        flat: true
+
+    - name: Show control-plane status
+      ansible.builtin.command: kubectl --kubeconfig=/etc/kubernetes/admin.conf get nodes -o wide
+      register: node_status
+      changed_when: false
+
+    - name: Print node status
+      ansible.builtin.debug:
+        var: node_status.stdout_lines

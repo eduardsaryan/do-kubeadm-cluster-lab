@@ -1,0 +1,19 @@
+project_name = "do-kubeadm-lab"
+region       = "fra1"
+vpc_cidr     = "10.42.0.0/16"
+
+droplet_image      = "ubuntu-24-04-x64"
+control_plane_size = "s-2vcpu-4gb"
+worker_size        = "s-2vcpu-4gb"
+worker_count       = 2
+
+# Replace this before apply. Use one or more trusted public IP CIDRs
+admin_cidrs = ["203.0.113.10/32"]
+
+create_ssh_key       = true
+ssh_public_key_path  = "~/.ssh/id_ed25519.pub"
+ssh_private_key_path = "~/.ssh/id_ed25519"
+
+pod_cidr                 = "10.244.0.0/16"
+service_cidr             = "10.96.0.0/12"
+kubernetes_minor_version = "v1.36"
